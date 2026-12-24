@@ -1,0 +1,39 @@
+name: Build and release Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test web application
+        run: node tests/planframe.test.cjs
+      - name: Build and smoke test
+        shell: pwsh
+        run: ./desktop/build.ps1 -SmokeTest
+      - name: Upload executable and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: Planframe-windows-x64
+          path: |
+            build/Planframe.exe
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Publish v1.0.0
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.0.0 --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "v1.0.0 already exists; refusing to overwrite the published assets."
+            exit 0
+          }
+          gh release create v1.0.0 build/Planframe.exe build/SHA256SUMS.txt --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Planframe v1.0.0" --notes-file RELEASE_NOTES.md
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed." }

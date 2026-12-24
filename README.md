@@ -1,5 +1,46 @@
 # Planframe
 
-A lightweight visual planning workspace for Windows and the browser.
+A lightweight visual planning workspace: organize a project on an infinite canvas, connect its milestones, and hand the resulting plan to an AI assistant.
 
-The first release is being prepared.
+[Download the Windows executable](https://github.com/sankvikXD/Planframe/releases/latest) · [Open the browser version](https://planframe-sankvik.consideratefly64.chatgpt.site)
+
+## Features
+
+- Infinite canvas, smooth zoom, minimap and fit-to-view.
+- Editable blocks, notes, statuses, colors, dependencies and return links.
+- Multi-select, group movement, copy/paste and undo/redo.
+- Local autosave. Open or export editable `.pln` files.
+- Export structured Markdown for an AI, with dependencies and return loops.
+- English interface, no account, no server, no telemetry.
+
+## Windows
+
+Download `Planframe.exe` from Releases. It's a single x64 Win32 executable with the interface embedded inside it. No installer, Electron, bundled Chromium, or .NET runtime. Requires Windows 10/11 x64 and the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), typically already installed on Windows 11. The executable is currently unsigned; verify its SHA-256 using the accompanying checksum file.
+
+The app works offline. Workspace data is stored locally in the user's Windows profile. The desktop and browser workspaces are separate; use .pln to move a project between them. The file format is versioned JSON, not a proprietary binary format.
+
+## Controls
+
+| Key / action | Function |
+| --- | --- |
+| V | Move |
+| Hold Shift or M + drag | Temporarily select blocks |
+| Hold Space + drag | Temporarily pan |
+| B | Add a block |
+| L | Link two blocks |
+| Ctrl+C / Ctrl+V | Copy / paste selection |
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| Ctrl+A | Select all |
+| Delete | Delete selected objects |
+| Mouse wheel | Zoom |
+
+## Build
+
+On Windows, install Visual Studio C++ Build Tools, NuGet CLI, and Node.js. Then run:
+
+```powershell
+node tests/planframe.test.cjs
+powershell -ExecutionPolicy Bypass -File desktop/build.ps1 -SmokeTest
+```
+
+The build produces `build/Planframe.exe` and `build/SHA256SUMS.txt`. The app uses Microsoft's WebView2 SDK with a statically linked loader. The browser UI is in `docs/` and can be served by any static HTTPS server.
