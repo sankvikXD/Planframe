@@ -29,7 +29,7 @@ ComPtr<ICoreWebView2Controller> controller;
 ComPtr<ICoreWebView2> webview;
 std::filesystem::path dataPath;
 HANDLE singleInstance = nullptr;
-bool smoke = false, closing = false, saving = false;
+bool smoke = false, closing = false, saving = false, savedBeforeClose = false, finalizing = false;
 int resultCode = 0;
 std::wstring pendingSave;
 bool TeamPage(const wchar_t* uri){
@@ -164,7 +164,7 @@ void Setup() {
             BOOL ok=FALSE;args->get_IsSuccess(&ok);
             if(!ok){Fail(L"Unable to load Planframe Team. Check your internet connection.",E_FAIL);return S_OK;}
             if(smoke) {
-                const wchar_t* test=L"(() => { try {return document.title.includes('Planframe Team')&&!!document.getElementById('teamLobby')&&!document.getElementById('teamLobby').hidden&&typeof TeamCore.normalize==='function'&&typeof buildAiExport==='function'&&typeof window.teamSave==='function';}catch(e){return false;} })()";
+                const wchar_t* test=L"(() => { try {return document.title.includes('Planframe Team')&&!!document.getElementById('teamLobby')&&!document.getElementById('teamLobby').hidden&&typeof TeamCore.normalize==='function'&&typeof TeamBackup.save==='function'&&typeof buildAiExport==='function'&&typeof window.teamSave==='function';}catch(e){return false;} })()";
                 webview->ExecuteScript(test,Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
                     [](HRESULT status,LPCWSTR json)->HRESULT {Finish(SUCCEEDED(status)&&json&&std::wstring(json)==L"true"?0:2);return S_OK;}).Get());
             }
@@ -195,6 +195,15 @@ void Start() {
             }).Get());
     if(FAILED(hr))Fail(L"Microsoft Edge WebView2 Runtime is required. Install it from Microsoft and try again.",hr);
 }
+void FinalizeClose(HWND hwnd){
+    if(finalizing)return;finalizing=true;
+    KillTimer(hwnd,1);
+    if(closing&&!smoke&&!savedBeforeClose){
+        const int choice=MessageBoxW(hwnd,L"Planframe Team could not confirm a local recovery copy. Export a .pln if you have unsynced changes. Close anyway?",L"Planframe Team",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2);
+        if(choice!=IDYES){closing=false;finalizing=false;return;}
+    }
+    DestroyWindow(hwnd);
+}
 LRESULT CALLBACK WindowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     switch(msg) {
         case WM_SIZE:Resize();return 0;
@@ -204,16 +213,16 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         case SaveMessage:SaveFile();return 0;
         case WM_CLOSE:
             if(saving||closing)return 0;
-            closing=true;
+            closing=true;savedBeforeClose=false;
             if(webview&&!smoke){
                 SetTimer(hwnd,1,1500,nullptr);
                 HRESULT hr=webview->ExecuteScript(L"typeof save === 'function' && save()",Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
-                    [](HRESULT,LPCWSTR)->HRESULT{PostMessageW(window,CloseMessage,0,0);return S_OK;}).Get());
+                    [](HRESULT status,LPCWSTR json)->HRESULT{if(!closing||finalizing)return S_OK;savedBeforeClose=SUCCEEDED(status)&&json&&std::wstring(json)==L"true";PostMessageW(window,CloseMessage,0,0);return S_OK;}).Get());
                 if(SUCCEEDED(hr))return 0;
             }
-            DestroyWindow(hwnd);return 0;
-        case WM_TIMER:if(wp==1){DestroyWindow(hwnd);return 0;}break;
-        case CloseMessage:DestroyWindow(hwnd);return 0;
+            FinalizeClose(hwnd);return 0;
+        case WM_TIMER:if(wp==1){FinalizeClose(hwnd);return 0;}break;
+        case CloseMessage:FinalizeClose(hwnd);return 0;
         case WM_DESTROY:KillTimer(hwnd,1);if(controller)controller->Close();webview.Reset();controller.Reset();environment.Reset();PostQuitMessage(resultCode);return 0;
     }
     return DefWindowProcW(hwnd,msg,wp,lp);

@@ -1,5 +1,7 @@
-# Planframe Team v0.1.0 — Beta
+# Planframe Team v0.1.1 — Beta
 Separate online Windows application for Planframe's team workspace.
+
+**Reliability update:** independent local recovery copies per room/tab; legacy recovery migrated automatically; export recovery copies even when the room is unavailable; safer closing when a local backup cannot be saved; fewer idle presence writes; SQLite-backed integration tests for offline/stale merges and conflicting edits.
 
 - Create a private shared room, copy an invitation link, and join with a name.
 - Share blocks, shapes, connections, conditions and return links with other editors.

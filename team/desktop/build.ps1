@@ -36,8 +36,8 @@ try {
 $rc += ('201 ICON "{0}"' -f $icon.Replace('\','\\'))
 $rc += @'
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION 0,1,1,0
+PRODUCTVERSION 0,1,1,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0
 FILEOS 0x40004L
@@ -49,11 +49,11 @@ BEGIN
   BLOCK "040904b0"
   BEGIN
    VALUE "FileDescription", "Planframe Team"
-   VALUE "FileVersion", "0.1.0"
+   VALUE "FileVersion", "0.1.1"
    VALUE "InternalName", "PlanframeTeam"
    VALUE "OriginalFilename", "PlanframeTeam.exe"
    VALUE "ProductName", "Planframe Team"
-   VALUE "ProductVersion", "0.1.0"
+   VALUE "ProductVersion", "0.1.1"
   END
  END
  BLOCK "VarFileInfo"
@@ -85,7 +85,7 @@ if ($SmokeTest) {
     for ($i=0; $i -lt 24; $i++) {
       try {
         $page = Invoke-WebRequest "https://sankvikxd.github.io/Planframe/team/" -UseBasicParsing -TimeoutSec 10
-        $ready = $page.StatusCode -eq 200 -and $page.Content.Contains("Planframe Team")
+        $ready = $page.StatusCode -eq 200 -and $page.Content.Contains("Planframe Team") -and $page.Content.Contains("0.1.1")
         if ($ready) { break }
       } catch { }
       Start-Sleep -Seconds 5

@@ -27,7 +27,7 @@ async function presence(db,id,data,now){
   const position=data.cursor,valid=position&&Number.isFinite(position.x)&&Number.isFinite(position.y)&&Math.abs(position.x)<=1e7&&Math.abs(position.y)<=1e7;
   await db.batch([
     db.prepare('DELETE FROM presence WHERE room_id=? AND seen_at<?').bind(id,now-SESSION_TTL),
-    db.prepare('INSERT INTO presence(room_id,client_id,name,x,y,seen_at) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM presence WHERE room_id=?)<32 OR EXISTS(SELECT 1 FROM presence WHERE room_id=? AND client_id=?) ON CONFLICT(room_id,client_id) DO UPDATE SET name=excluded.name,x=excluded.x,y=excluded.y,seen_at=excluded.seen_at').bind(id,data.clientId,name,valid?position.x:null,valid?position.y:null,now,id,id,data.clientId)
+    db.prepare('INSERT INTO presence(room_id,client_id,name,x,y,seen_at) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM presence WHERE room_id=?)<32 OR EXISTS(SELECT 1 FROM presence WHERE room_id=? AND client_id=?) ON CONFLICT(room_id,client_id) DO UPDATE SET name=excluded.name,x=excluded.x,y=excluded.y,seen_at=excluded.seen_at WHERE presence.seen_at<? OR presence.name IS NOT excluded.name OR presence.x IS NOT excluded.x OR presence.y IS NOT excluded.y').bind(id,data.clientId,name,valid?position.x:null,valid?position.y:null,now,id,id,data.clientId,now-6000)
   ]);
   const rows=await db.prepare('SELECT client_id AS id,name,x,y FROM presence WHERE room_id=? AND seen_at>=? ORDER BY client_id LIMIT 32').bind(id,now-SESSION_TTL).all();
   return rows.results;

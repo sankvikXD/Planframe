@@ -2,18 +2,18 @@
 // Team client: the local Planframe storage key is never read. Rooms use invite capabilities.
 (()=>{
   const API='https://planframe-sankvik.consideratefly64.chatgpt.site/api/rooms', INVITE_BASE='https://sankvikxd.github.io/Planframe/team/';
-  const BACKUP='planframe.team.backup.v1',localName='planframe.team.member.v1';
+  const localName='planframe.team.member.v1';
   const idOK=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s), tokenOK=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
   const uid=()=>crypto.randomUUID().replace(/-/g,'');
   const $t=id=>document.getElementById(id);
   const lobby=$t('teamLobby'),lobbyError=$t('teamLobbyError'),roomMenu=$t('teamRoomMenu'),member=$t('memberName'),invite=$t('joinInvite');
   const peerColors=['#78a7ff','#76d5b5','#dfaf76','#baa7f5','#ef9bac','#95c7d7'];
-  let session=null,backup=null,inFlight=false,pendingResult=null,conflict=null,timer=null,cursor=null,peerList=[],backoff=0;
+  let session=null,backup=null,sourceDraft=null,draftChoices=[],inFlight=false,pendingResult=null,conflict=null,timer=null,cursor=null,peerList=[],backoff=0;
   let closed=false;
-  try{const b=JSON.parse(localStorage.getItem(BACKUP)||'null');if(b&&idOK(b.id)&&tokenOK(b.key)&&Number.isSafeInteger(b.revision)){b.base=TeamCore.normalize(b.base);b.local=TeamCore.normalize(b.local);backup=b;}}catch{}
+  const clientId=uid(); // distinct even in two browser tabs
+  TeamBackup.migrate(localStorage,clientId);
   try{member.value=localStorage.getItem(localName)||'';}catch{}
   if(!member.value)member.value='Guest '+uid().slice(0,4).toUpperCase();
-  const clientId=uid(); // distinct even in two browser tabs
   if(window.chrome?.webview)$t('localPlanframeLink').hidden=true;
   const inviteUrl=s=>INVITE_BASE+'#room='+s.id+'&key='+s.key;
   function parseInvite(raw){
@@ -30,23 +30,34 @@
     if(!session)return true;
     try{
       const normalized=TeamCore.normalize(model);
-      const b={id:session.id,key:session.key,owner:session.owner||'',name:session.name,revision:session.revision,base:session.base,local:normalized};
-      localStorage.setItem(BACKUP,JSON.stringify(b));backup=b;return true;
+      if(backup&&backup.id===session.id&&backup.key===session.key&&backup.owner===(session.owner||'')&&backup.revision===session.revision&&TeamCore.eq(backup.base,session.base)&&TeamCore.eq(backup.local,normalized)&&localStorage.getItem(backup.storageKey))return true;
+      const b=TeamBackup.save(localStorage,clientId,{id:session.id,key:session.key,owner:session.owner||'',name:session.name,revision:session.revision,base:session.base,local:normalized});
+      if(!b)throw Error('Storage unavailable');backup=b;
+      // Preserve source drafts until their resumed changes are definitely synced.
+      if(!b.pending&&!conflict&&sourceDraft&&sourceDraft.storageKey!==b.storageKey){TeamBackup.retire(localStorage,sourceDraft);sourceDraft=null;}
+      return true;
     }catch(e){$t('saved').textContent='Local backup unavailable';return false;}
   }
   window.teamSave=()=>{const ok=storeBackup();if(ok&&session&&pending()){$t('saved').textContent='● Pending sync';schedule(200);}return ok;};
-  function showResume(){$t('resumeRoom').hidden=!backup;$t('resumeRoom').textContent=backup?'Resume '+(backup.local.title||'last room'):'Resume last room';}
+  function showResume(){
+    const picker=$t('resumePicker'),old=picker.value;
+    draftChoices=TeamBackup.visible(localStorage).sort((a,b)=>Number(b.pending)-Number(a.pending)||b.updatedAt-a.updatedAt);
+    picker.replaceChildren(...draftChoices.map(d=>{const option=document.createElement('option');option.value=d.storageKey;option.textContent=d.local.title+(d.pending?' · unsynced copy':' · synced')+' · '+new Date(d.updatedAt||Date.now()).toLocaleString();return option;}));
+    if(old&&draftChoices.some(d=>d.storageKey===old))picker.value=old;
+    $t('resumePickerWrap').hidden=!draftChoices.length;$t('resumeRoom').hidden=!draftChoices.length;$t('exportRecovery').hidden=!draftChoices.length;
+  }
   showResume();
   function setConnection(text,online){const el=$t('teamConnection');el.textContent=text;el.className=online?'online':'offline';}
   function setLobby(open){
     lobby.hidden=!open;canvas.inert=open;document.querySelector('.bar').inert=open;
     if(open){$t('teamRoomMenu').hidden=true;showResume();}
   }
-  function lobbyWorking(working){for(const id of ['createRoom','joinRoom','resumeRoom'])$t(id).disabled=working;}
+  function lobbyWorking(working){for(const id of ['createRoom','joinRoom','resumeRoom','exportRecovery'])$t(id).disabled=working;}
   function userName(){const name=member.value.trim().slice(0,32)||'Guest';try{localStorage.setItem(localName,name);}catch{}return name;}
   function confirmSwitch(){
-    if(!backup||TeamCore.eq(backup.base,backup.local))return true;
-    return confirm('Your last room has unsynced changes saved on this device. Resume that room and export a copy first, or continue and replace that local backup?');
+    if(!session)return true;
+    if(pending()&&!storeBackup())return confirm('The local recovery copy could not be saved. Export a .pln before leaving. Leave without a recovery copy?');
+    return true;
   }
   async function request(url,body,key){
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
@@ -68,8 +79,8 @@
     if(wasLink&&selectedLink&&!editingNow)openLink(...selectedLink);
     if(remote){resetHistory();} // Never undo a teammate's edit.
   }
-  function startSession(meta,base,local,revision){
-    session={...meta,clientId,revision,base:TeamCore.normalize(base)};
+  function startSession(meta,base,local,revision,draft=null){
+    sourceDraft=draft;session={...meta,clientId,revision,base:TeamCore.normalize(base)};
     conflict=null;pendingResult=null;inFlight=false;backoff=0;closed=false;peerList=[];cursor=null;model=TeamCore.normalize(local);
     closeInspector();setMode('move');$t('projectTitle').value=model.title;render();fit(true);resetHistory();
     $t('teamConflict').hidden=true;$t('teamOwnerActions').hidden=!session.owner;
@@ -84,24 +95,24 @@
       roomMenu.hidden=false;$t('teamRoomButton').setAttribute('aria-expanded','true');toast('Room created. Copy the invitation to share.');
     }catch(e){lobbyError.textContent=e.name==='AbortError'?'Connection timed out. Try again.':e.message||'Unable to connect';}finally{lobbyWorking(false);}
   }
-  async function join(meta,fromBackup=false){
+  async function join(meta,draft=null){
     if(!meta){lobbyError.textContent='Paste a valid Planframe Team invitation.';return;}
-    const same=backup&&backup.id===meta.id&&backup.key===meta.key;
-    if(!same&&!confirmSwitch())return;
+    if(!confirmSwitch())return;
     lobbyWorking(true);lobbyError.textContent='';
     try{
       const name=userName();
       const {status,data}=await request(API+'/'+meta.id+'/sync',{revision:-1,clientId,name},meta.key);
       if(status!==200)throw Error(data.error||'Could not join room');
-      if(same&&(fromBackup||!TeamCore.eq(backup.base,backup.local))){
-        startSession({id:meta.id,key:meta.key,owner:backup.owner||'',name},backup.base,backup.local,backup.revision);
-      }else startSession({id:meta.id,key:meta.key,owner:same?backup.owner||'':'',name},data.project,data.project,data.revision);
+      const knownOwner=TeamBackup.list(localStorage).find(b=>b.id===meta.id&&b.owner)?.owner||'';
+      if(draft)startSession({id:meta.id,key:meta.key,owner:draft.owner||knownOwner,name},draft.base,draft.local,draft.revision,draft);
+      else startSession({id:meta.id,key:meta.key,owner:knownOwner,name},data.project,data.project,data.revision);
       renderPeers(data.peers||[]);
     }catch(e){lobbyError.textContent=e.name==='AbortError'?'Connection timed out. Try again.':e.message||'Unable to connect';}finally{lobbyWorking(false);}
   }
   $t('createRoom').onclick=create;
   $t('joinRoom').onclick=()=>join(parseInvite(invite.value));
-  $t('resumeRoom').onclick=()=>{if(backup)join({id:backup.id,key:backup.key},true);};
+  $t('resumeRoom').onclick=()=>{const draft=draftChoices.find(d=>d.storageKey===$t('resumePicker').value);if(draft){const newInvite=parseInvite(invite.value);join({id:draft.id,key:newInvite?.id===draft.id?newInvite.key:draft.key},draft);}};
+  $t('exportRecovery').onclick=()=>{const draft=draftChoices.find(d=>d.storageKey===$t('resumePicker').value);if(!draft)return;const filename=(draft.local.title.replace(/[\\/:*?"<>|\r\n]/g,'_')||'Recovered project')+'-recovery.pln';exportFile(filename,JSON.stringify(draft.local,null,2),'application/json','Recovery copy exported.');};
   function schedule(ms){
     clearTimeout(timer);if(!session||closed)return;timer=setTimeout(sync,ms);
   }
@@ -166,12 +177,13 @@
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('.team-menu-wrap')){roomMenu.hidden=true;$t('teamRoomButton').setAttribute('aria-expanded','false');}});
   $t('copyInvite').onclick=async()=>{if(!session)return;try{await navigator.clipboard.writeText(inviteUrl(session));toast('Invite link copied.');}catch{const field=$t('teamInvite');field.focus();field.select();if(document.execCommand('copy'))toast('Invite link copied.');else toast('Copy the selected invitation manually.');}};
   function leave(){
-    if(session&&(pending()||conflict)&&!confirm('Your changes have not fully synced. Keep the local backup and leave? You can resume this room or export a .pln first.'))return;
-    if(session)storeBackup();clearTimeout(timer);closed=true;session=null;pendingResult=null;conflict=null;inFlight=false;$t('teamConflict').hidden=true;$t('teamCursors').replaceChildren();setLobby(true);
+    if(session&&(pending()||conflict)){const safe=storeBackup();if(!confirm(safe?'Your changes have not fully synced. Keep the local backup and leave? You can resume this local copy.':'The recovery copy could not be saved. Export a .pln first. Leave without a backup?'))return;}
+    if(session)storeBackup();clearTimeout(timer);closed=true;session=null;sourceDraft=null;pendingResult=null;conflict=null;inFlight=false;$t('teamConflict').hidden=true;$t('teamCursors').replaceChildren();setLobby(true);
   }
   $t('leaveRoom').onclick=leave;$t('newProject').onclick=leave;
   $t('rotateInvite').onclick=async()=>{if(!session?.owner||!confirm('Reset the invite link? Existing participants will have to join again with the new link.'))return;const active=session;try{const {status,data}=await request(API+'/'+active.id+'/rotate',{},active.owner);if(status!==200)throw Error(data.error);if(session!==active)return;active.key=data.editToken;$t('teamInvite').value=inviteUrl(active);storeBackup();closed=false;schedule(10);toast('New invite link created.');}catch(e){toast(e.message||'Unable to reset invite.');}};
-  $t('deleteRoom').onclick=async()=>{if(!session?.owner||!confirm('Permanently delete this shared room for everyone? Export a .pln first if you need a backup.'))return;const active=session;try{const {status,data}=await request(API+'/'+active.id+'/delete',{},active.owner);if(status!==200||!data.deleted)throw Error(data.error||'Delete failed');if(session!==active)return;clearTimeout(timer);closed=true;session=null;backup=null;pendingResult=null;conflict=null;inFlight=false;try{localStorage.removeItem(BACKUP);}catch{}$t('teamConflict').hidden=true;$t('teamCursors').replaceChildren();setLobby(true);toast('Room deleted.');}catch(e){toast(e.message||'Unable to delete room.');}};
-  window.addEventListener('beforeunload',()=>{if(session)storeBackup();});
+  $t('deleteRoom').onclick=async()=>{if(!session?.owner||!confirm('Permanently delete this shared room for everyone? Export a .pln first if you need a backup.'))return;const active=session;try{const {status,data}=await request(API+'/'+active.id+'/delete',{},active.owner);if(status!==200||!data.deleted)throw Error(data.error||'Delete failed');if(session!==active)return;clearTimeout(timer);closed=true;session=null;backup=null;pendingResult=null;conflict=null;inFlight=false;TeamBackup.removeRoom(localStorage,active.id);sourceDraft=null;$t('teamConflict').hidden=true;$t('teamCursors').replaceChildren();setLobby(true);toast('Room deleted.');}catch(e){toast(e.message||'Unable to delete room.');}};
+  window.addEventListener('beforeunload',e=>{if(session&&!storeBackup()&&pending()){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('storage',e=>{if(lobby.hidden===false&&e.key?.startsWith('planframe.team.draft.v2:'))showResume();});
   setLobby(true);
 })();

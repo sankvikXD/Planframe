@@ -91,3 +91,7 @@
 .team-conflict strong{color:#e7bf83}.team-conflict p{font-size:13px;line-height:1.4;margin:0;color:#d4e3fa}.team-conflict>div{display:flex;gap:8px;justify-content:flex-end}
 @media(max-width:850px){.brand .version,.doc-icon,.saved{display:none}.team-badge{font-size:10px}.bar{gap:7px;padding:0 10px}.actions{gap:4px}.actions button{padding:7px 8px}.team-room-menu{right:-70px}}
 @media(max-width:620px){.bar .brand{gap:5px}.brand strong{font-size:18px}.document input{max-width:20vw}.actions #newProject{display:none}.team-room-menu{right:-110px}.team-lobby-card{padding:19px}}
+
+#resumePickerWrap[hidden]{display:none}.team-lobby select{width:100%;background:#0d192c;border:1px solid #324a6e;border-radius:8px;padding:10px;color:#e5edf9;min-width:0;font-size:13px}
+
+#exportRecovery[hidden]{display:none}
