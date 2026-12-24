@@ -1,0 +1,40 @@
+name: Build and release Planframe Team
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'team/desktop/**'
+      - 'docs/team/**'
+      - '.github/workflows/team-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Team merge tests
+        run: node team/tests/team.test.cjs
+      - name: Build and smoke test Team app
+        shell: pwsh
+        run: ./team/desktop/build.ps1 -SmokeTest
+      - name: Upload Team executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Planframe-Team-windows-x64
+          path: |
+            team/build/PlanframeTeam.exe
+            team/build/TeamSHA256SUMS.txt
+          if-no-files-found: error
+      - name: Publish Team v0.1.0 beta
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view team-v0.1.0 --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          gh release create team-v0.1.0 team/build/PlanframeTeam.exe team/build/TeamSHA256SUMS.txt --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Planframe Team v0.1.0 (Beta)" --notes-file team/RELEASE_NOTES.md --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { throw "Team release publication failed." }

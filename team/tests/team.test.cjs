@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+const T=require('../../docs/team/team-core.js');
+const make=(id,title)=>({id,title,x:0,y:0,note:'',status:'todo'});
+const base=T.empty('Shared');
+const left=T.clone(base),right=T.clone(base);left.nodes.push(make('a','Left'));right.nodes.push(make('b','Right'));let r=T.merge(base,left,right);
+assert(r.ok);assert.equal(r.project.nodes.length,2);
+const shared=r.project,one=T.clone(shared),two=T.clone(shared);one.nodes[0].title='First';two.nodes[0].shape='diamond';
+r=T.merge(shared,one,two);assert(r.ok);assert.equal(r.project.nodes[0].title,'First');assert.equal(r.project.nodes[0].shape,'diamond');
+const third=T.clone(shared);third.nodes[0].title='Second';assert.equal(T.merge(shared,one,third).ok,false);
+const deletion=T.clone(shared),linked=T.clone(shared);deletion.nodes.shift();linked.edges.push(['a','b']);assert.equal(T.merge(shared,deletion,linked).ok,false);
+const e=T.clone(shared);e.returns.push(['b','a']);e.linkLabels.push({from:'b',to:'a',label:'If failed',state:'not_met'});assert.equal(T.normalize(e).linkLabels[0].state,'not_met');
+assert.throws(()=>T.normalize({...shared,edges:[['a','b'],['b','a']]}));
+assert.equal(T.normalize({...shared,nodes:shared.nodes.map(n=>({...n,color:'purple',join:'any'}))}).nodes[0].join,'any');
+console.log('PASS: independent insertions and field edits merged; competing edits and deleted endpoints conflict; returns and conditions preserved; dependency cycle rejected.');

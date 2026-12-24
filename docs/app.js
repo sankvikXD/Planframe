@@ -91,6 +91,7 @@ $('removeNode').onclick=()=>deleteSelection(true);
 $('minimap').onclick=e=>{if(!miniBounds)return;const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)*e.currentTarget.width/r.width,py=(e.clientY-r.top)*e.currentTarget.height/r.height;target.x=canvas.clientWidth/2-(px-miniBounds.ox)/miniBounds.s*target.s;target.y=canvas.clientHeight/2-(py-miniBounds.oy)/miniBounds.s*target.s;schedule()};
 $('projectTitle').addEventListener('input',e=>{model.title=e.target.value||'Untitled';queueSave('project-title')});
 const desktopBridge=window.chrome?.webview;
+if(desktopBridge)$("teamSiteLink").hidden=true;
 if(desktopBridge){
   const wrap=$('updateWrap'),menu=$('updateMenu'),button=$('updateButton'),action=$('updateAction'),check=$('autoUpdate'),indicator=$('updateDot'),status=$('updateStatus');
   let updateState='checking',auto=false;try{auto=localStorage.getItem('planframe.autoUpdate.v1')==='true';}catch{}

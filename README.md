@@ -2,7 +2,7 @@
 
 A lightweight visual planning workspace: organize a project on an infinite canvas, connect its milestones, and hand the resulting plan to an AI assistant.
 
-[Download the Windows executable](https://github.com/sankvikXD/Planframe/releases/latest) · [Open the browser version](https://sankvikxd.github.io/Planframe/)
+[Download the Windows executable](https://github.com/sankvikXD/Planframe/releases/latest) · [Open the browser version](https://sankvikxd.github.io/Planframe/) · [Planframe Team (Beta)](https://sankvikxd.github.io/Planframe/team/)
 
 ## Features
 
@@ -46,3 +46,12 @@ powershell -ExecutionPolicy Bypass -File desktop/build.ps1 -SmokeTest
 ```
 
 The build produces `build/Planframe.exe` and `build/SHA256SUMS.txt`. The app uses Microsoft's WebView2 SDK with a statically linked loader. The browser UI is in `docs/` and can be served by any static HTTPS server.
+
+
+## Planframe Team (Beta)
+
+Team is a separate online workspace and Windows application. [Open Team](https://sankvikxd.github.io/Planframe/team/) or download the Team EXE from the dedicated **Team prerelease**. The offline version remains independent and stores its projects on the device.
+
+Create a room, share the invitation privately, and edit together. The beta synchronizes changes and participant cursors approximately every 1.5 seconds, merges independent edits and flags competing changes instead of silently overwriting. Rooms require a secret invite key; anyone who has the key can edit. Owners can reset the invitation or delete the room. Team stores shared projects on its server, with a separate local recovery copy on your device. Export important work as .pln. The beta is limited to 250 rooms, 32 active presence entries per room, and 620 KB per shared project. It is not intended for confidential enterprise data or guaranteed long-term hosting.
+
+The frontend is in `docs/team/`, the backend and D1 schema are in `team/server/`, and the separately built native application is in `team/desktop/`. Run `node team/tests/team.test.cjs` to test merge and validation.

@@ -57,3 +57,5 @@
 .auto-update-label input{accent-color:#82aaff}
 .update-menu #updateAction{width:100%;margin-top:2px;font-size:13px}
 @media(max-width:700px){.update-menu{left:auto;right:-110px;width:245px}}
+
+.team-site-link{display:inline-flex;align-items:center;text-decoration:none;background:#20394b;color:#b1dacf;border:1px solid #3f6b6a;border-radius:8px;padding:8px 13px;font-size:15px;white-space:nowrap}.team-site-link:hover{background:#2b4a57;border-color:#76d5b5}.team-site-link[hidden]{display:none}@media(max-width:680px){.team-site-link{padding:7px 8px;font-size:13px}}
