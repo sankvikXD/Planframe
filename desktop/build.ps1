@@ -1,4 +1,4 @@
-param([switch]$SmokeTest)
+param([switch]$SmokeTest,[switch]$UpdaterTest)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $root = (Get-Location).Path
@@ -41,8 +41,8 @@ try {
 $rc += ('201 ICON "{0}"' -f $icon.Replace('\','\\'))
 $rc += @'
 1 VERSIONINFO
-FILEVERSION 1,1,0,0
-PRODUCTVERSION 1,1,0,0
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0
 FILEOS 0x40004L
@@ -54,11 +54,11 @@ BEGIN
   BLOCK "040904b0"
   BEGIN
    VALUE "FileDescription", "Planframe"
-   VALUE "FileVersion", "1.1.0"
+   VALUE "FileVersion", "1.2.0"
    VALUE "InternalName", "Planframe"
    VALUE "OriginalFilename", "Planframe.exe"
    VALUE "ProductName", "Planframe"
-   VALUE "ProductVersion", "1.1.0"
+   VALUE "ProductVersion", "1.2.0"
   END
  END
  BLOCK "VarFileInfo"
@@ -76,7 +76,9 @@ call "$vcvars"
 if errorlevel 1 exit /b 1
 rc /nologo /fo "$out\assets.res" "$rcPath"
 if errorlevel 1 exit /b 1
-cl /nologo /W4 /EHsc /std:c++17 /MT /O2 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /I"$include" /Fo"$out\main.obj" "$root\desktop\main.cpp" "$out\assets.res" "$static" /link /SUBSYSTEM:WINDOWS /OUT:"$out\Planframe.exe" /OPT:REF /OPT:ICF user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib shlwapi.lib advapi32.lib version.lib dwmapi.lib
+cl /nologo /W4 /EHsc /std:c++17 /MT /O2 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /c /Fo"$out\updater.obj" "$root\desktop\updater.cpp"
+if errorlevel 1 exit /b 1
+cl /nologo /W4 /EHsc /std:c++17 /MT /O2 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /I"$include" /Fo"$out\main.obj" "$root\desktop\main.cpp" "$out\updater.obj" "$out\assets.res" "$static" /link /SUBSYSTEM:WINDOWS /OUT:"$out\Planframe.exe" /OPT:REF /OPT:ICF user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib shlwapi.lib advapi32.lib version.lib dwmapi.lib winhttp.lib bcrypt.lib
 if errorlevel 1 exit /b 1
 dumpbin /dependents "$out\Planframe.exe"
 "@ | Set-Content -Encoding ascii $buildCmd
@@ -90,4 +92,12 @@ if ($SmokeTest) {
     if (!$test.WaitForExit(60000)) { $test.Kill(); throw 'WebView2 smoke test timed out.' }
     if ($test.ExitCode -ne 0) { throw "WebView2 smoke test failed: $($test.ExitCode)" }
     Write-Host 'Windows WebView2 smoke test passed.'
+}
+
+if ($UpdaterTest) {
+    $test = Start-Process "$out\Planframe.exe" -ArgumentList '--updater-self-test' -PassThru
+    if (!$test.WaitForExit(120000)) { $test.Kill(); throw 'GitHub updater self-test timed out.' }
+    if (Test-Path "$out\updater-test.log") { Get-Content "$out\updater-test.log" }
+    if ($test.ExitCode -ne 0) { throw "GitHub updater self-test failed: $($test.ExitCode)" }
+    Write-Host 'GitHub update download, verification and isolated replacement self-test passed.'
 }

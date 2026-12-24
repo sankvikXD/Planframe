@@ -21,7 +21,7 @@ try{const saved=localStorage.getItem(STORE);if(saved)model=validate(JSON.parse(s
 let legacyDraft=null;try{const old=localStorage.getItem(LEGACY_STORE);if(old){let d=validate(JSON.parse(old));if(d.nodes.length)legacyDraft=d;}}catch{}
 $('projectTitle').value=model.title;
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2100);}
-function save(){try{localStorage.setItem(STORE,JSON.stringify(model));$('saved').textContent='● Saved locally';}catch{$('saved').textContent='Not saved';toast('Browser autosave failed. Export a file instead.');}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(model));$('saved').textContent='● Saved locally';return true;}catch{$('saved').textContent='Not saved';toast('Browser autosave failed. Export a file instead.');return false;}}
 let historyCurrent=JSON.stringify(model),undoStack=[],redoStack=[],historyGroup='',historyTime=0;
 function historyButtons(){$('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length;}
 function trimHistory(stack){let bytes=stack.reduce((n,x)=>n+x.length*2,0);while(stack.length>60||bytes>8*1024*1024&&stack.length>1){bytes-=stack.shift().length*2;}}
@@ -91,6 +91,27 @@ $('removeNode').onclick=()=>deleteSelection(true);
 $('minimap').onclick=e=>{if(!miniBounds)return;const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)*e.currentTarget.width/r.width,py=(e.clientY-r.top)*e.currentTarget.height/r.height;target.x=canvas.clientWidth/2-(px-miniBounds.ox)/miniBounds.s*target.s;target.y=canvas.clientHeight/2-(py-miniBounds.oy)/miniBounds.s*target.s;schedule()};
 $('projectTitle').addEventListener('input',e=>{model.title=e.target.value||'Untitled';queueSave('project-title')});
 const desktopBridge=window.chrome?.webview;
+if(desktopBridge){
+  const wrap=$('updateWrap'),menu=$('updateMenu'),button=$('updateButton'),action=$('updateAction'),check=$('autoUpdate'),indicator=$('updateDot'),status=$('updateStatus');
+  let updateState='checking',auto=false;try{auto=localStorage.getItem('planframe.autoUpdate.v1')==='true';}catch{}
+  check.checked=auto;wrap.hidden=false;action.disabled=true;
+  const toggle=open=>{menu.hidden=!open;button.setAttribute('aria-expanded',String(open));};
+  button.onclick=e=>{e.stopPropagation();toggle(menu.hidden);};
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#updateWrap'))toggle(false);});
+  check.onchange=()=>{auto=check.checked;try{localStorage.setItem('planframe.autoUpdate.v1',String(auto));}catch{}desktopBridge.postMessage(auto?'PLANFRAME_UPDATE_AUTO_ON':'PLANFRAME_UPDATE_AUTO_OFF');};
+  action.onclick=()=>desktopBridge.postMessage(updateState==='available'?'PLANFRAME_UPDATE_INSTALL':updateState==='ready'?'PLANFRAME_UPDATE_RESTART':'PLANFRAME_UPDATE_CHECK');
+  desktopBridge.addEventListener('message',e=>{
+    if(typeof e.data!=='string'||!e.data.startsWith('PLANFRAME_UPDATE\n'))return;
+    const [,state,...rest]=e.data.split('\n');const detail=rest.join('\n');updateState=state;
+    const captions={checking:'Checking for updates…',current:'You are up to date.',available:'Version '+detail+' is available.',downloading:'Downloading version '+detail+'…',ready:'Version '+detail+' is ready. Restart or close to install.',error:detail||'Unable to check for updates.'};
+    status.textContent=captions[state]||'Update status unavailable.';
+    action.textContent=state==='available'?'Download update':state==='ready'?'Restart now':'Check for updates';
+    action.disabled=state==='checking'||state==='downloading';indicator.hidden=state!=='available'&&state!=='ready';
+    if(state==='available'&&!auto)toast('Planframe '+detail+' is available.');else if(state==='ready')toast('Update ready. Restart or close to install.');
+  });
+  desktopBridge.postMessage(auto?'PLANFRAME_UPDATE_INIT_ON':'PLANFRAME_UPDATE_INIT_OFF');
+}
+
 function exportFile(filename,content,type,success){if(desktopBridge){desktopBridge.postMessage('PLANFRAME_SAVE\n'+filename+'\n'+content);return;}const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast(success);}
 function exportName(ext){return (model.title.replace(/[\\/:*?"<>|\r\n]/g,'_')||'Project')+ext;}
 function downloadPlan(){save();exportFile(exportName('.pln'),JSON.stringify(model,null,2),'application/json','Plan document (.pln) saved.');}

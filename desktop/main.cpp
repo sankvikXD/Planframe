@@ -15,6 +15,9 @@
 #include <algorithm>
 #include <stdexcept>
 #include <cwchar>
+#include <thread>
+#include <optional>
+#include "updater.hpp"
 using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::Callback;
 
@@ -22,7 +25,7 @@ namespace {
 constexpr wchar_t Origin[] = L"https://planframe.invalid/";
 constexpr wchar_t Home[] = L"https://planframe.invalid/index.html";
 constexpr wchar_t ClassName[] = L"PlanframeWindow";
-constexpr UINT SaveMessage = WM_APP + 1, CloseMessage = WM_APP + 2;
+constexpr UINT SaveMessage = WM_APP + 1, CloseMessage = WM_APP + 2, UpdateMessage = WM_APP + 3;
 HINSTANCE instance;
 HWND window;
 ComPtr<ICoreWebView2Environment> environment;
@@ -33,6 +36,9 @@ HANDLE singleInstance = nullptr;
 bool smoke = false, closing = false, saving = false;
 int resultCode = 0;
 std::wstring pendingSave;
+bool updateInitialized=false,updateBusy=false,autoUpdate=false,manualUpdate=false,restartUpdate=false,savedBeforeClose=false;
+std::optional<updates::Release> availableUpdate;
+std::optional<updates::Staged> stagedUpdate;
 struct Asset { const wchar_t* name; int id; const wchar_t* type; };
 const Asset assets[]={
     {L"index.html",101,L"text/html; charset=utf-8"},
@@ -156,6 +162,61 @@ HRESULT Resource(ICoreWebView2WebResourceRequestedEventArgs* args) {
     if(SUCCEEDED(environment->CreateWebResourceResponse(stream.Get(),code,status,headers.c_str(),&response))) args->put_Response(response.Get());
     return S_OK;
 }
+void UpdateNotice(const wchar_t* state,const std::wstring& detail=L""){
+    if(webview)webview->PostWebMessageAsString((std::wstring(L"PLANFRAME_UPDATE\n")+state+L"\n"+detail).c_str());
+}
+void StartUpdateCheck(){
+    if(smoke||closing||updateBusy)return;
+    if(stagedUpdate){UpdateNotice(L"ready",updates::Format(stagedUpdate->release.version));return;}
+    availableUpdate.reset();updateBusy=true;UpdateNotice(L"checking");const HWND recipient=window;
+    try{std::thread([recipient]{auto result=std::make_unique<updates::Result>(updates::Check());if(PostMessageW(recipient,UpdateMessage,0,reinterpret_cast<LPARAM>(result.get())))result.release();}).detach();}
+    catch(...){updateBusy=false;UpdateNotice(L"error",L"Unable to start update check.");}
+}
+void StageUpdate(bool manual){
+    if(smoke||closing)return;
+    if(manual)manualUpdate=true;
+    if(stagedUpdate){UpdateNotice(L"ready",updates::Format(stagedUpdate->release.version));return;}
+    if(updateBusy||!availableUpdate)return;
+    const auto release=*availableUpdate;
+    if(release.version<=updates::Current)return;
+    const auto root=dataPath.parent_path()/L"Updates";const HWND recipient=window;
+    updateBusy=true;UpdateNotice(L"downloading",updates::Format(release.version));
+    try{std::thread([recipient,release,root]{auto result=std::make_unique<updates::Result>(updates::Stage(release,root));if(PostMessageW(recipient,UpdateMessage,0,reinterpret_cast<LPARAM>(result.get())))result.release();}).detach();}
+    catch(...){updateBusy=false;UpdateNotice(L"error",L"Unable to start download.");}
+}
+void HandleUpdate(const std::wstring& message){
+    if(smoke||closing)return;
+    if(message==L"PLANFRAME_UPDATE_INIT_ON"||message==L"PLANFRAME_UPDATE_INIT_OFF"){
+        autoUpdate=message==L"PLANFRAME_UPDATE_INIT_ON";
+        if(!updateInitialized){updateInitialized=true;StartUpdateCheck();}
+    }else if(message==L"PLANFRAME_UPDATE_CHECK"){StartUpdateCheck();}
+    else if(message==L"PLANFRAME_UPDATE_AUTO_ON"||message==L"PLANFRAME_UPDATE_AUTO_OFF"){
+        autoUpdate=message==L"PLANFRAME_UPDATE_AUTO_ON";if(autoUpdate&&availableUpdate)StageUpdate(false);
+    }else if(message==L"PLANFRAME_UPDATE_INSTALL"){StageUpdate(true);}
+    else if(message==L"PLANFRAME_UPDATE_RESTART"&&stagedUpdate){manualUpdate=true;restartUpdate=true;PostMessageW(window,WM_CLOSE,0,0);}
+}
+void HandleUpdateResult(updates::Result* raw){
+    std::unique_ptr<updates::Result> result(raw);
+    updateBusy=false;if(!result||closing)return;
+    switch(result->kind){
+        case updates::Result::CurrentVersion:UpdateNotice(L"current");break;
+        case updates::Result::Available:availableUpdate=result->release;UpdateNotice(L"available",updates::Format(result->release.version));if(autoUpdate)StageUpdate(false);break;
+        case updates::Result::Ready:stagedUpdate=std::move(result->staged);UpdateNotice(L"ready",updates::Format(stagedUpdate->release.version));break;
+        case updates::Result::Error:UpdateNotice(L"error",result->error);break;
+    }
+}
+void CompleteClose(HWND hwnd){
+    KillTimer(hwnd,1);
+    if(closing&&!smoke&&stagedUpdate&&(autoUpdate||manualUpdate)){
+        if(!savedBeforeClose){
+            if(restartUpdate){closing=restartUpdate=false;UpdateNotice(L"error",L"Workspace not saved. Export a .pln before restarting.");return;}
+        }else if(!updates::LaunchHelper(*stagedUpdate,restartUpdate)){
+            if(restartUpdate){closing=restartUpdate=false;UpdateNotice(L"error",L"Unable to start the update. The original EXE is unchanged.");return;}
+            MessageBoxW(hwnd,L"Unable to start the Planframe update. The original EXE is unchanged.",L"Planframe update",MB_OK|MB_ICONWARNING);
+        }
+    }
+    DestroyWindow(hwnd);
+}
 void Setup() {
     EventRegistrationToken token{};
     ComPtr<ICoreWebView2Settings> settings;
@@ -191,7 +252,8 @@ void Setup() {
             if(!valid||saving||closing) return S_OK;
             LPWSTR text=nullptr;if(FAILED(args->TryGetWebMessageAsString(&text))||!text) return S_OK;
             std::wstring message(text);CoTaskMemFree(text);
-            if(message.rfind(L"PLANFRAME_SAVE\n",0)==0&&message.size()<16000000) {
+            if(message.rfind(L"PLANFRAME_UPDATE_",0)==0&&message.size()<100){HandleUpdate(message);}
+            else if(message.rfind(L"PLANFRAME_SAVE\n",0)==0&&message.size()<16000000) {
                 pendingSave=message.substr(15);saving=true;PostMessageW(window,SaveMessage,0,0);
             }
             return S_OK;
@@ -201,7 +263,7 @@ void Setup() {
             BOOL ok=FALSE;args->get_IsSuccess(&ok);
             if(!ok){Fail(L"Unable to load Planframe.",E_FAIL);return S_OK;}
             if(smoke) {
-                const wchar_t* test=L"(() => { try { const e=document.getElementById('marquee'); if(!e||typeof validate!=='function'||typeof buildAiExport!=='function')return false; const p=blankProject(); p.nodes.push({id:'a',title:'Test',note:'',status:'todo',x:0,y:0}); if(validate(JSON.parse(JSON.stringify(p))).nodes.length!==1||!buildAiExport(p).includes('Test'))return false; window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift',code:'ShiftLeft',shiftKey:true,bubbles:true})); if(e.getAttribute('aria-pressed')!=='true')return false; window.dispatchEvent(new KeyboardEvent('keyup',{key:'Shift',code:'ShiftLeft',bubbles:true})); return document.getElementById('selectMode').getAttribute('aria-pressed')==='true' && localStorage.getItem('planframe.workspace.v1')===null; }catch(e){return false;} })()";
+                const wchar_t* test=L"(() => { try { const e=document.getElementById('marquee'); if(!e||typeof validate!=='function'||typeof buildAiExport!=='function')return false; const p=blankProject(); p.nodes.push({id:'a',title:'Test',note:'',status:'todo',x:0,y:0}); if(validate(JSON.parse(JSON.stringify(p))).nodes.length!==1||!buildAiExport(p).includes('Test'))return false; window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift',code:'ShiftLeft',shiftKey:true,bubbles:true})); if(e.getAttribute('aria-pressed')!=='true')return false; window.dispatchEvent(new KeyboardEvent('keyup',{key:'Shift',code:'ShiftLeft',bubbles:true})); return document.getElementById('selectMode').getAttribute('aria-pressed')==='true' && !document.getElementById('updateWrap').hidden && localStorage.getItem('planframe.workspace.v1')===null; }catch(e){return false;} })()";
                 webview->ExecuteScript(test,Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
                     [](HRESULT status,LPCWSTR json)->HRESULT {Finish(SUCCEEDED(status)&&json&&std::wstring(json)==L"true"?0:2);return S_OK;}).Get());
             }
@@ -239,25 +301,31 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         case WM_GETMINMAXINFO:{auto p=reinterpret_cast<MINMAXINFO*>(lp);p->ptMinTrackSize={640,420};return 0;}
         case WM_SETFOCUS:if(controller)controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);return 0;
         case SaveMessage:SaveFile();return 0;
+        case UpdateMessage:HandleUpdateResult(reinterpret_cast<updates::Result*>(lp));return 0;
         case WM_CLOSE:
             if(saving||closing)return 0;
-            closing=true;
+            closing=true;savedBeforeClose=false;
             if(webview&&!smoke){
                 SetTimer(hwnd,1,1500,nullptr);
                 HRESULT hr=webview->ExecuteScript(L"typeof save === 'function' && save()",Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
-                    [](HRESULT,LPCWSTR)->HRESULT{PostMessageW(window,CloseMessage,0,0);return S_OK;}).Get());
+                    [](HRESULT status,LPCWSTR json)->HRESULT{if(!closing)return S_OK;savedBeforeClose=SUCCEEDED(status)&&json&&std::wstring(json)==L"true";PostMessageW(window,CloseMessage,0,0);return S_OK;}).Get());
                 if(SUCCEEDED(hr))return 0;
             }
-            DestroyWindow(hwnd);return 0;
-        case WM_TIMER:if(wp==1){DestroyWindow(hwnd);return 0;}break;
-        case CloseMessage:DestroyWindow(hwnd);return 0;
+            CompleteClose(hwnd);return 0;
+        case WM_TIMER:if(wp==1){CompleteClose(hwnd);return 0;}break;
+        case CloseMessage:CompleteClose(hwnd);return 0;
         case WM_DESTROY:KillTimer(hwnd,1);if(controller)controller->Close();webview.Reset();controller.Reset();environment.Reset();PostQuitMessage(resultCode);return 0;
     }
     return DefWindowProcW(hwnd,msg,wp,lp);
 }
 }
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR command,int show) {
-    instance=h;smoke=std::wstring(command).find(L"--smoke-test")!=std::wstring::npos;
+    instance=h;
+    int argc=0;LPWSTR* argv=CommandLineToArgvW(GetCommandLineW(),&argc);
+    if(argv&&argc>=2&&std::wstring(argv[1])==L"--apply-update"){int result=updates::ApplyHelper(argc,argv);LocalFree(argv);return result;}
+    if(argv&&argc==2&&std::wstring(argv[1])==L"--updater-self-test"){LocalFree(argv);return updates::SelfTest();}
+    if(argv)LocalFree(argv);
+    smoke=std::wstring(command).find(L"--smoke-test")!=std::wstring::npos;
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if(!smoke){
@@ -273,6 +341,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR command,int show) {
         dataPath=std::filesystem::path(local)/L"Planframe"/(smoke?L"SmokeTest-"+std::to_wstring(GetCurrentProcessId()):L"WebView2");
         CoTaskMemFree(local);
         std::filesystem::create_directories(dataPath);
+        if(!smoke)updates::CleanOldSessions(dataPath.parent_path()/L"Updates");
     }catch(...){if(!smoke)MessageBoxW(nullptr,L"Unable to create the local workspace.",L"Planframe",MB_OK|MB_ICONERROR);CoUninitialize();return 1;}
     WNDCLASSEXW wc{};wc.cbSize=sizeof(wc);wc.lpfnWndProc=WindowProc;wc.hInstance=h;wc.lpszClassName=ClassName;
     wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=LoadIconW(h,MAKEINTRESOURCEW(201));wc.hIconSm=wc.hIcon;

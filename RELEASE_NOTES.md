@@ -1,10 +1,9 @@
-**v1.1.0 — Shapes & flow context**
+**v1.2.0 — Desktop updates**
 
-- Four editable block shapes under the color palette: rounded rectangle, rectangle, oval and diamond.
-- Choose Dependency, Conditional or Return for each link. Record condition results (Met, Not met, Not evaluated). Conditional labels beginning with if/when/если are recognized automatically unless the link type is explicitly set.
-- Choose All applicable incoming paths (AND) or Any applicable path (OR) when branches merge; Auto highlights possible alternative merges instead of requiring both.
-- Markdown now describes condition results, conditional path availability, branch convergence, planning readiness and return-loop triggers separately. Unknown outcomes are never treated as known.
-- Existing .pln files remain readable; new properties are saved, copied and restored through Undo/Redo.
+- Check for new versions on startup or via the Updates button.
+- Download a verified release; restart to install or enable Auto-update on exit.
+- Uses HTTPS GitHub Releases and SHA-256, architecture and version checks. Never replaces the running EXE until the workspace is saved and the old process has exited. No admin privileges or permanent updater service.
+- This EXE contains the updater. Install v1.2.0 manually once to receive future updates. The executable is unsigned; SHA-256 checks integrity against the official GitHub release, not an independent publisher signature.
 
 Planframe is a lightweight visual planning workspace.
 

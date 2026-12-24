@@ -43,3 +43,17 @@
 .edge-group.state-met .edge-label text{fill:#76d5b5}
 .edge-group.state-not_met .edge-label text{fill:#f1a0a9}
 #nodeJoinWrap[hidden],#linkStateWrap[hidden]{display:none}
+
+.update-wrap{position:relative;display:flex;align-items:center}
+.update-wrap[hidden],.update-menu[hidden],#updateDot[hidden]{display:none}
+.update-button{display:grid;place-items:center;position:relative;width:30px;height:30px;padding:5px;border:0;background:transparent;color:#a6bad7}
+.update-button svg{width:18px;height:18px}
+#updateDot{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#76d5b5;border:1px solid #111e33}
+.update-menu{position:absolute;top:calc(100% + 13px);left:0;width:258px;padding:14px;background:#14243b;border:1px solid #365173;border-radius:10px;box-shadow:0 12px 30px #030a1866;z-index:10;white-space:normal;display:grid;gap:10px;color:var(--text);user-select:text}
+.update-menu strong{font-size:15px;letter-spacing:0}
+.update-menu p{font-size:13px;font-weight:500;line-height:1.4;margin:0;color:#e5edf9;overflow-wrap:anywhere}
+.update-menu small{font-size:12px;color:#91a5c1;line-height:1.4}
+.auto-update-label{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.auto-update-label input{accent-color:#82aaff}
+.update-menu #updateAction{width:100%;margin-top:2px;font-size:13px}
+@media(max-width:700px){.update-menu{left:auto;right:-110px;width:245px}}
