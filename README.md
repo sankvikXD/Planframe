@@ -2,7 +2,7 @@
 
 A lightweight visual planning workspace: organize a project on an infinite canvas, connect its milestones, and hand the resulting plan to an AI assistant.
 
-[Download the Windows executable](https://github.com/sankvikXD/Planframe/releases/latest) · [Open the browser version](https://planframe-sankvik.consideratefly64.chatgpt.site)
+[Download the Windows executable](https://github.com/sankvikXD/Planframe/releases/latest) · [Open the browser version](https://sankvikxd.github.io/Planframe/)
 
 ## Features
 
