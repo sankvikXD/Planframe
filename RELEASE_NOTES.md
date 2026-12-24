@@ -1,4 +1,10 @@
-**v1.0.1:** native title bar now matches the dark navy workspace on Windows 11. Native minimize, maximize, snap layouts, and close controls are unchanged. Windows 10 uses the supported dark-frame fallback. Existing local projects are preserved.
+**v1.1.0 — Shapes & flow context**
+
+- Four editable block shapes under the color palette: rounded rectangle, rectangle, oval and diamond.
+- Choose Dependency, Conditional or Return for each link. Record condition results (Met, Not met, Not evaluated). Conditional labels beginning with if/when/если are recognized automatically unless the link type is explicitly set.
+- Choose All applicable incoming paths (AND) or Any applicable path (OR) when branches merge; Auto highlights possible alternative merges instead of requiring both.
+- Markdown now describes condition results, conditional path availability, branch convergence, planning readiness and return-loop triggers separately. Unknown outcomes are never treated as known.
+- Existing .pln files remain readable; new properties are saved, copied and restored through Undo/Redo.
 
 Planframe is a lightweight visual planning workspace.
 

@@ -7,10 +7,12 @@ A lightweight visual planning workspace: organize a project on an infinite canva
 ## Features
 
 - Infinite canvas, smooth zoom, minimap and fit-to-view.
-- Editable blocks, notes, statuses, colors, dependencies and return links.
+- Editable blocks, notes, statuses, colors and four block shapes: rounded, rectangle, oval, diamond.
+- Dependency, conditional and return links; record whether a condition is met, not met or not evaluated.
+- AND/OR input policies distinguish required parallel paths from alternative branches.
 - Multi-select, group movement, copy/paste and undo/redo.
 - Local autosave. Open or export editable `.pln` files.
-- Export structured Markdown for an AI, with dependencies and return loops.
+- Export structured Markdown for AI: conditional transitions, recorded path availability, alternative merges, and return loops without dependency deadlocks.
 - English interface, no account, no server, no telemetry.
 
 ## Windows

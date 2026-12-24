@@ -41,8 +41,8 @@ try {
 $rc += ('201 ICON "{0}"' -f $icon.Replace('\','\\'))
 $rc += @'
 1 VERSIONINFO
-FILEVERSION 1,0,1,0
-PRODUCTVERSION 1,0,1,0
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0
 FILEOS 0x40004L
@@ -54,11 +54,11 @@ BEGIN
   BLOCK "040904b0"
   BEGIN
    VALUE "FileDescription", "Planframe"
-   VALUE "FileVersion", "1.0.1"
+   VALUE "FileVersion", "1.1.0"
    VALUE "InternalName", "Planframe"
    VALUE "OriginalFilename", "Planframe.exe"
    VALUE "ProductName", "Planframe"
-   VALUE "ProductVersion", "1.0.1"
+   VALUE "ProductVersion", "1.1.0"
   END
  END
  BLOCK "VarFileInfo"
