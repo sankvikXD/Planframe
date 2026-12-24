@@ -1,3 +1,5 @@
+**v1.0.1:** native title bar now matches the dark navy workspace on Windows 11. Native minimize, maximize, snap layouts, and close controls are unchanged. Windows 10 uses the supported dark-frame fallback. Existing local projects are preserved.
+
 Planframe is a lightweight visual planning workspace.
 
 - Infinite canvas with smooth zoom and panning.

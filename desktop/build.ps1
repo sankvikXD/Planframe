@@ -41,8 +41,8 @@ try {
 $rc += ('201 ICON "{0}"' -f $icon.Replace('\','\\'))
 $rc += @'
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,0,1,0
+PRODUCTVERSION 1,0,1,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0
 FILEOS 0x40004L
@@ -54,11 +54,11 @@ BEGIN
   BLOCK "040904b0"
   BEGIN
    VALUE "FileDescription", "Planframe"
-   VALUE "FileVersion", "1.0.0"
+   VALUE "FileVersion", "1.0.1"
    VALUE "InternalName", "Planframe"
    VALUE "OriginalFilename", "Planframe.exe"
    VALUE "ProductName", "Planframe"
-   VALUE "ProductVersion", "1.0.0"
+   VALUE "ProductVersion", "1.0.1"
   END
  END
  BLOCK "VarFileInfo"
@@ -76,7 +76,7 @@ call "$vcvars"
 if errorlevel 1 exit /b 1
 rc /nologo /fo "$out\assets.res" "$rcPath"
 if errorlevel 1 exit /b 1
-cl /nologo /W4 /EHsc /std:c++17 /MT /O2 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /I"$include" /Fo"$out\main.obj" "$root\desktop\main.cpp" "$out\assets.res" "$static" /link /SUBSYSTEM:WINDOWS /OUT:"$out\Planframe.exe" /OPT:REF /OPT:ICF user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib shlwapi.lib advapi32.lib version.lib
+cl /nologo /W4 /EHsc /std:c++17 /MT /O2 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /I"$include" /Fo"$out\main.obj" "$root\desktop\main.cpp" "$out\assets.res" "$static" /link /SUBSYSTEM:WINDOWS /OUT:"$out\Planframe.exe" /OPT:REF /OPT:ICF user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib shlwapi.lib advapi32.lib version.lib dwmapi.lib
 if errorlevel 1 exit /b 1
 dumpbin /dependents "$out\Planframe.exe"
 "@ | Set-Content -Encoding ascii $buildCmd

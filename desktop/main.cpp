@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <dwmapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
@@ -49,6 +50,21 @@ void Fail(const wchar_t* message, HRESULT hr) {
     wchar_t error[32]; swprintf_s(error,L"\nError: 0x%08X",static_cast<unsigned>(hr));
     if(!smoke) MessageBoxW(window,(std::wstring(message)+error).c_str(),L"Planframe",MB_OK|MB_ICONERROR);
     Finish(1);
+}
+void ApplyCaptionTheme(HWND hwnd) {
+    // Keep Windows' native caption, snap layouts and caption buttons.
+    HIGHCONTRASTW contrast{}; contrast.cbSize=sizeof(contrast);
+    const bool highContrast=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0)
+        && (contrast.dwFlags&HCF_HIGHCONTRASTON);
+    const BOOL dark=highContrast?FALSE:TRUE;
+    // Windows 11 supports 20; older Windows 10 builds used 19.
+    if(FAILED(DwmSetWindowAttribute(hwnd,DWMWA_USE_IMMERSIVE_DARK_MODE,&dark,sizeof(dark))))
+        DwmSetWindowAttribute(hwnd,19,&dark,sizeof(dark));
+    // Explicit caption color also works when Windows is set to light mode (Windows 11).
+    const COLORREF caption=highContrast?DWMWA_COLOR_DEFAULT:RGB(17,30,51);
+    const COLORREF text=highContrast?DWMWA_COLOR_DEFAULT:RGB(229,237,249);
+    DwmSetWindowAttribute(hwnd,DWMWA_CAPTION_COLOR,&caption,sizeof(caption));
+    DwmSetWindowAttribute(hwnd,DWMWA_TEXT_COLOR,&text,sizeof(text));
 }
 void Resize() {
     if(controller && window) { RECT rect{}; GetClientRect(window,&rect); controller->put_Bounds(rect); }
@@ -219,6 +235,7 @@ void Start() {
 LRESULT CALLBACK WindowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     switch(msg) {
         case WM_SIZE:Resize();return 0;
+        case WM_SETTINGCHANGE:ApplyCaptionTheme(hwnd);break;
         case WM_GETMINMAXINFO:{auto p=reinterpret_cast<MINMAXINFO*>(lp);p->ptMinTrackSize={640,420};return 0;}
         case WM_SETFOCUS:if(controller)controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);return 0;
         case SaveMessage:SaveFile();return 0;
@@ -263,6 +280,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR command,int show) {
     if(!RegisterClassExW(&wc)){CoUninitialize();return 1;}
     window=CreateWindowExW(0,ClassName,L"Planframe",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,h,nullptr);
     if(!window){CoUninitialize();return 1;}
+    ApplyCaptionTheme(window);
     ShowWindow(window,smoke?SW_SHOWNOACTIVATE:show);UpdateWindow(window);Start();
     MSG msg{};while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
     if(singleInstance)CloseHandle(singleInstance);
