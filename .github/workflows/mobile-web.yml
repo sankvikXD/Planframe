@@ -1,0 +1,26 @@
+name: Mobile web regression
+on:
+  push:
+    branches: [main, mobile-web-qa]
+    paths:
+      - 'docs/**'
+      - 'tests/**'
+      - '.github/workflows/mobile-web.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  touch-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test runner
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Test touch controls, mobile layouts and desktop behavior
+        run: python tests/mobile-browser.py

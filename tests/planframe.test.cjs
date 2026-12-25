@@ -6,7 +6,7 @@ class El {
 }
 const els=new Map(), get=id=>els.get(id)||els.set(id,new El()).get(id);
 const window=new El(), document=new El();document.getElementById=get;
-const ctx=vm.createContext({window,document,matchMedia:()=>({matches:true}),localStorage:{getItem(){return null}},requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout(){},clearTimeout(){},console});
+const ctx=vm.createContext({window,document,matchMedia:()=>({matches:true,addEventListener(){}}),localStorage:{getItem(){return null}},requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout(){},clearTimeout(){},console});
 vm.runInContext(fs.readFileSync('docs/export.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync('docs/app.js','utf8'),ctx);
 const state=()=>vm.runInContext('({mode,marqueeMode,shiftDown,mDown,spaceDown,drag,selected:[...selectedIds]})',ctx);

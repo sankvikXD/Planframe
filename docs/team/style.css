@@ -95,3 +95,48 @@
 #resumePickerWrap[hidden]{display:none}.team-lobby select{width:100%;background:#0d192c;border:1px solid #324a6e;border-radius:8px;padding:10px;color:#e5edf9;min-width:0;font-size:13px}
 
 #exportRecovery[hidden]{display:none}
+
+/* Touch layout only: leave mouse/keyboard and embedded desktop behavior unchanged. */
+@media (pointer:coarse) and (hover:none) {
+  .toolbar button:hover::after,.toolbar button:focus-visible::after{display:none}
+  .inspector{touch-action:pan-y;overscroll-behavior:contain}
+  .inspector input,.inspector textarea,.inspector select,.team-lobby input,.team-lobby select,.document input{font-size:16px}
+  .edge-hit{stroke-width:30!important}
+}
+@media (max-width:850px) and (pointer:coarse) and (hover:none) {
+  body{display:flex;flex-direction:column;height:100dvh}
+  .bar{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);height:auto;min-height:100px;padding:8px 10px;gap:6px 12px}
+  .bar .brand{gap:5px}.brand strong,.bar .brand strong{font-size:19px}
+  .document{justify-content:flex-end;gap:5px;min-width:0}
+  .document input{width:100%;max-width:none;min-width:0;padding:7px 4px}
+  .document .saved,.document .doc-icon{display:none}
+  .actions{grid-column:1/-1;justify-content:space-between;gap:5px;min-width:0}
+  .actions button,.actions .team-site-link{min-height:40px;padding:7px 8px;font-size:13px}
+  .actions #newProject{display:inline-flex;align-items:center}
+  #exportMenuButton>span{display:inline}
+  #exportMenuButton{gap:4px}#exportMenuButton .chevron{display:none}
+  .export-menu{right:0;max-width:calc(100vw - 24px)}
+  .workspace{flex:1;min-height:0;height:auto}
+  .canvas-top{top:10px}
+  .toolbar button{width:44px;height:44px;padding:9px}
+  .history-toolbar{top:auto;bottom:12px;left:10px;gap:2px}
+  .history-toolbar button{width:36px;height:42px}
+  .canvas-bottom{bottom:12px;right:10px}
+  .zoom button{width:40px;height:42px}
+  .canvas-info{bottom:74px;max-width:calc(100% - 24px);left:12px}
+  .canvas-info .hint{font-size:11px}
+  .inspector{top:auto;bottom:0;left:0;right:0;width:100%;max-width:none;max-height:56%;padding:14px 16px 18px;border-radius:16px 16px 0 0;background:#14243b;backdrop-filter:none}
+  .inspector-header{position:sticky;top:0;background:#14243b;z-index:1;padding:2px 0}
+  .inspector button{min-height:40px}.inspector .color-palette button{width:36px;height:36px;min-height:36px}
+  .inspector .shape-palette button{height:40px}
+  #toast{bottom:72px;width:max-content;text-align:center}
+  .team-room-menu{position:fixed;top:100px;left:10px;right:10px;width:auto;max-height:calc(100dvh - 112px);overflow:auto;overscroll-behavior:contain}
+  .team-lobby{padding:10px;align-items:safe center}
+  .team-lobby-card{padding:16px}
+  .team-conflict{top:66px}
+}
+@media (max-width:360px) and (pointer:coarse) and (hover:none) {
+  .actions{gap:3px}.actions button,.actions .team-site-link{padding:6px;font-size:12px}
+  #exportMenuButton>span{display:none}
+  .inspector .color-palette{gap:5px}.inspector .color-palette button{width:32px}
+}
