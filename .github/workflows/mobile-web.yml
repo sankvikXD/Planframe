@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   touch-ui:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +21,6 @@ jobs:
       - name: Install browser test runner
         run: |
           pip install playwright==1.51.0
-          python -m playwright install --with-deps chromium
+          if ! command -v google-chrome; then python -m playwright install --with-deps chromium; fi
       - name: Test touch controls, mobile layouts and desktop behavior
         run: python tests/mobile-browser.py

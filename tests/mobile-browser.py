@@ -1,4 +1,4 @@
-import os, threading, functools, json, math
+import shutil, os, threading, functools, json, math
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 handler=functools.partial(SimpleHTTPRequestHandler,directory=os.path.abspath('docs'))
@@ -34,7 +34,7 @@ def test_canvas(p,cdp):
     p.locator('#undo').tap();assert len(state(p)['nodes'])==1
     print('PASS: touch create, no focus, move, pinch rollback, tap-to-edit, pinch in block mode, undo')
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
+    browser=pw.chromium.launch(executable_path=shutil.which("google-chrome"),headless=True,args=['--no-sandbox'])
     for team in [False,True]:
         ctx=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,accept_downloads=True)
         p=ctx.new_page();errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
@@ -47,7 +47,7 @@ with sync_playwright() as pw:
                 else:
                     if body.get('local'):data['project']=body['local'];data['revision']+=1
                     response={**data,'peers':[]};status=200
-                route.fulfill(status=status,json=response,headers={'Access-Control-Allow-Origin':'*'})
+                route.fulfill(status=status,json=response,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'POST, OPTIONS'})
             p.route('https://planframe-sankvik.consideratefly64.chatgpt.site/api/rooms**',api)
         p.goto(url+('/team/' if team else '/'));p.wait_for_timeout(200)
         if team:
